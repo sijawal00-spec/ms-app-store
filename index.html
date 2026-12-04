@@ -535,13 +535,6 @@ async function uploadScreenshotFiles(files,appId,statusId){
   const {data:{session},error}=await sb.auth.getSession();
   if(error)throw error;
   if(!session?.access_token)throw new Error('Login session expire ho gaya. Dobara sign in karein.');
-  return session.access_token;
- }
- async function objectExists(path){
-  try{
-   const check=await sb.storage.from('app-screenshots').createSignedUrl(path,60);
-   return !check.error&&!!check.data?.signedUrl;
-  }catch(_){return false;}
  }
  try{
   for(let i=0;i<files.length;i++){
@@ -549,13 +542,13 @@ async function uploadScreenshotFiles(files,appId,statusId){
    if(!shot||!shot.size)throw new Error(original.name+': image process nahin ho saki.');
    if(shot.size>MAX_SCREENSHOT_BYTES)throw new Error(original.name+': optimized image bhi 10 MB se bari hai.');
    const ext=shot.type==='image/webp'?'webp':(shot.name.split('.').pop()||'jpg').toLowerCase();
-   // Keep one stable object path for every retry. upsert:true makes a retry safe
-   // if Storage received the first request but the browser lost its response.
+   // Keep the exact same object key across retries. If the browser loses the
+   // response after Storage accepted the file, upsert safely completes retry.
    const path=currentUser.id+'/'+appId+'/'+crypto.randomUUID()+'.'+ext;
    const status=$(statusId);
    if(status){status.textContent='Screenshot '+(i+1)+'/'+files.length+' upload ho raha hai…';status.classList.remove('error');}
    let uploaded=false,lastError=null;
-   for(let attempt=1;attempt<=4&&!uploaded;attempt++){
+   for(let attempt=1;attempt<=5&&!uploaded;attempt++){
     try{
      await getFreshToken();
      const result=await sb.storage.from('app-screenshots').upload(path,shot,{
@@ -564,13 +557,10 @@ async function uploadScreenshotFiles(files,appId,statusId){
      if(!result.error){uploaded=true;break;}
      lastError=result.error;
     }catch(err){lastError=err;}
-    // A timed-out response does not prove the upload failed. Check the same
-    // object before retrying so we never create duplicate image objects.
-    if(await objectExists(path)){uploaded=true;break;}
     const reason=lastError?.message||String(lastError||'Unknown upload error');
-    if(attempt<4){
-     if(status)status.textContent='Connection dobara establish ho raha hai. Screenshot '+(i+1)+'/'+files.length+' retry '+(attempt+1)+'/4…';
-     await wait(attempt*1800);
+    if(attempt<5){
+     if(status)status.textContent='Network connection retry ho raha hai. Screenshot '+(i+1)+'/'+files.length+' ('+attempt+'/5)…';
+     await wait(attempt*2500);
     }
    }
    if(!uploaded){
@@ -579,13 +569,11 @@ async function uploadScreenshotFiles(files,appId,statusId){
    }
    paths.push(path);
    if(status)status.textContent='Screenshot '+(i+1)+'/'+files.length+' successfully upload ho gaya.';
-   if(i<files.length-1)await wait(500);
+   if(i<files.length-1)await wait(700);
   }
   if($(statusId))$(statusId).textContent=files.length+' screenshot(s) successfully upload ho gaye.';
   return paths;
  }catch(err){
-  // Roll back only this batch when a later file fails, preventing orphaned
-  // screenshots from being attached to an incomplete app submission.
   if(paths.length){
    const cleanup=await sb.storage.from('app-screenshots').remove(paths);
    if(cleanup.error)console.warn('Screenshot cleanup failed:',cleanup.error.message);
