@@ -213,8 +213,10 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             myAppsLoading = true
             myAppsError = null
-            try { myApps = repository.loadMyApps(current.accessToken, current.userId) }
-            catch (e: Exception) { myAppsError = e.message ?: "Could not load your apps." }
+            try {
+                account = authRepository.refreshProfile()
+                myApps = repository.loadMyApps(account.accessToken, account.userId)
+            } catch (e: Exception) { myAppsError = e.message ?: "Could not load your apps." }
             finally { myAppsLoading = false }
         }
     }
@@ -339,7 +341,9 @@ private fun HomePage(
     onSettings: () -> Unit, onNotifications: () -> Unit, onProfile: () -> Unit
 ) {
     val gamesOnly = tab == "Games"
-    val shown = apps.filter { (it.appType.equals("game", true)) == gamesOnly }
+    // Apps tab is the Home feed: show all approved apps and games together.
+    // Games tab remains a dedicated games-only filter.
+    val shown = if (gamesOnly) apps.filter { it.appType.equals("game", true) } else apps
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
@@ -347,7 +351,7 @@ private fun HomePage(
         ) {
             Column(Modifier.weight(1f)) {
                 Text("MS App Store", color = Gold, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                Text(if (gamesOnly) "Discover games" else "Discover apps", color = Muted, fontSize = 12.sp)
+                Text(if (gamesOnly) "Discover games" else "Discover apps & games", color = Muted, fontSize = 12.sp)
             }
             if (account.avatarUri.isNotBlank()) {
                 AsyncImage(account.avatarUri, contentDescription = "Profile photo", modifier = Modifier.size(42.dp).clip(CircleShape).clickable(onClick = onProfile), contentScale = ContentScale.Crop)
