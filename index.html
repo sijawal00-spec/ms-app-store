@@ -591,6 +591,7 @@ async function uploadScreenshotFiles(files,appId,statusId){
    if(cleanup.error)console.warn('Screenshot cleanup failed:',cleanup.error.message);
   }
   throw new Error('Screenshot upload nahin hua: '+(err?.message||String(err))+'. Har file 10 MB ya us se kam honi chahiye. Pehle se saved app data ko delete nahin kiya gaya.');
+ }
 }
 function bindImagePreview(inputId,previewId,isMultiple=false){
  const input=$(inputId),box=$(previewId);if(!input||!box)return;
