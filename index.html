@@ -653,11 +653,12 @@ async function uploadAppIcon(icon,statusId,appId){
 }
 async function submitScannedApp(e){
  e.preventDefault();
+ const form=e.currentTarget;
  const status=$('userScreenshotStatus');
  try{
   await requireClient();
   if(!currentUser||!pendingApkPath)throw new Error('Pehle APK upload aur scan karein.');
-  const f=new FormData(e.currentTarget);
+  const f=new FormData(form);
   if(!categoryMatchesType(f.get('app_type'),f.get('category')))throw new Error('Selected category App/Game type se match nahin karti. Sahi category select karein.');
   const shots=validateScreenshotFiles(f.getAll('screenshots'),'userScreenshotStatus');
   const icon=f.get('icon');
@@ -683,7 +684,7 @@ async function submitScannedApp(e){
     throw new Error('Screenshots upload ho gaye lekin app ke sath save nahin hue: '+si.error.message+'. Aapki app submission pending hai; Admin ko is error ki report dikhai gayi hai.');
    }
   }
-  pendingApk=null;pendingApkPath=null;scannedMeta=null;await removeDraft('user');e.currentTarget.reset();$('firstApkFile').value='';
+  pendingApk=null;pendingApkPath=null;scannedMeta=null;await removeDraft('user');if(form&&form.isConnected)form.reset();$('firstApkFile').value='';
   if(status){status.textContent='';status.classList.remove('error');}
   msg('Aapki app aur '+shotPaths.length+' screenshot(s) Admin ko submit ho gaye. Admin ko 48 ghante ke andar approve, reject ya comment karna hoga.');
   await showUserDashboard();
